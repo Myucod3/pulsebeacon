@@ -77,6 +77,12 @@ class Settings:
     webhook_signing_secret: str
     stripe_checkout_pro_url: str
     stripe_checkout_team_url: str
+    stripe_webhook_secret: str
+    stripe_price_pro_id: str
+    stripe_price_team_id: str
+    lemonsqueezy_checkout_pro_url: str
+    lemonsqueezy_checkout_team_url: str
+    lemonsqueezy_webhook_secret: str
     billing_webhook_secret: str
     worker_tick_sec: float
     secure_cookies: bool
@@ -117,8 +123,14 @@ class Settings:
             allow_private_targets=_env_bool("PULSEBEACON_ALLOW_PRIVATE_TARGETS", False),
             enable_sandbox_billing=_env_bool("PULSEBEACON_SANDBOX_BILLING", True),
             webhook_signing_secret=os.environ.get("PULSEBEACON_WEBHOOK_SIGNING_SECRET", secret_key[:32]),
-            stripe_checkout_pro_url=os.environ.get("STRIPE_CHECKOUT_PRO_URL", ""),
-            stripe_checkout_team_url=os.environ.get("STRIPE_CHECKOUT_TEAM_URL", ""),
+            stripe_checkout_pro_url=os.environ.get("STRIPE_CHECKOUT_PRO_URL", "").strip(),
+            stripe_checkout_team_url=os.environ.get("STRIPE_CHECKOUT_TEAM_URL", "").strip(),
+            stripe_webhook_secret=os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip(),
+            stripe_price_pro_id=os.environ.get("STRIPE_PRICE_PRO_ID", "").strip(),
+            stripe_price_team_id=os.environ.get("STRIPE_PRICE_TEAM_ID", "").strip(),
+            lemonsqueezy_checkout_pro_url=os.environ.get("LEMONSQUEEZY_CHECKOUT_PRO_URL", "").strip(),
+            lemonsqueezy_checkout_team_url=os.environ.get("LEMONSQUEEZY_CHECKOUT_TEAM_URL", "").strip(),
+            lemonsqueezy_webhook_secret=os.environ.get("LEMONSQUEEZY_WEBHOOK_SECRET", "").strip(),
             billing_webhook_secret=os.environ.get("BILLING_WEBHOOK_SECRET", secret_key[:32]),
             worker_tick_sec=float(os.environ.get("PULSEBEACON_WORKER_TICK_SEC", "5")),
             secure_cookies=_env_bool("PULSEBEACON_SECURE_COOKIES", base_url.startswith("https://")),

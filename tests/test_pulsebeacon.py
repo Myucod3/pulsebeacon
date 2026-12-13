@@ -7,6 +7,7 @@ import hmac
 import json
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -80,6 +81,12 @@ class PulseBeaconEndToEndTests(unittest.TestCase):
             webhook_signing_secret="test-webhook-secret",
             stripe_checkout_pro_url="",
             stripe_checkout_team_url="",
+            stripe_webhook_secret="whsec_test_stripe_secret",
+            stripe_price_pro_id="price_pro_test",
+            stripe_price_team_id="price_team_test",
+            lemonsqueezy_checkout_pro_url="",
+            lemonsqueezy_checkout_team_url="",
+            lemonsqueezy_webhook_secret="ls_test_webhook_secret",
             billing_webhook_secret="test-billing-secret",
             worker_tick_sec=5.0,
             secure_cookies=False,
@@ -324,6 +331,74 @@ class PulseBeaconEndToEndTests(unittest.TestCase):
             headers=hdrs,
         )
         self.assertEqual(blocked.status, 400)
+
+    def test_native_stripe_and_lemonsqueezy_webhooks_and_checkout(self) -> None:
+        # 1) LemonSqueezy checkout URL + native X-Signature webhook lifecycle
+        hdrs_ls = self._register_and_auth(email="lemon@example.com", slug="lemon-app")
+        self.app.settings.lemonsqueezy_checkout_pro_url = "https://pulsebeacon.lemonsqueezy.com/buy/pro-123"
+        chk = self._call("POST", "/api/v1/billing/checkout", {"plan": "pro"}, headers=hdrs_ls)
+        self.assertEqual(chk.status, 200)
+        chk_data = json.loads(chk.body)
+        self.assertEqual(chk_data["provider"], "lemonsqueezy")
+        self.assertIn("checkout%5Bemail%5D=lemon%40example.com", chk_data["checkout_url"])
+
+        ls_payload = {
+            "meta": {"event_name": "subscription_created", "custom_data": {"plan": "team"}},
+            "data": {"id": "sub_ls_1", "attributes": {"user_email": "lemon@example.com", "status": "active"}},
+        }
+        ls_raw = json.dumps(ls_payload).encode("utf-8")
+        # Invalid signature blocked
+        bad_ls = self.router.handle("POST", "/api/webhooks/lemonsqueezy", {"X-Signature": "wrong"}, ls_raw)
+        self.assertEqual(bad_ls.status, 401)
+
+        ls_sig = hmac.new(b"ls_test_webhook_secret", ls_raw, hashlib.sha256).hexdigest()
+        ok_ls = self.router.handle("POST", "/api/webhooks/lemonsqueezy", {"X-Signature": ls_sig}, ls_raw)
+        self.assertEqual(ok_ls.status, 200)
+        self.assertEqual(json.loads(ok_ls.body)["result"]["plan"], "team")
+
+        # Expired subscription downgrades to free
+        ls_exp = {
+            "meta": {"event_name": "subscription_expired", "custom_data": {}},
+            "data": {"id": "sub_ls_1", "attributes": {"user_email": "lemon@example.com", "status": "expired"}},
+        }
+        ls_exp_raw = json.dumps(ls_exp).encode("utf-8")
+        ls_exp_sig = hmac.new(b"ls_test_webhook_secret", ls_exp_raw, hashlib.sha256).hexdigest()
+        ok_exp = self.router.handle("POST", "/api/webhooks/lemonsqueezy", {"X-Signature": ls_exp_sig}, ls_exp_raw)
+        self.assertEqual(ok_exp.status, 200)
+        self.assertEqual(json.loads(ok_exp.body)["result"]["plan"], "free")
+
+        # 2) Native Stripe Stripe-Signature (t=...,v1=...) webhook lifecycle
+        self._register_and_auth(email="stripe@example.com", slug="stripe-app")
+        st_payload = {
+            "id": "evt_123",
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": "cs_test_1",
+                    "customer": "cus_stripe_99",
+                    "customer_details": {"email": "stripe@example.com"},
+                    "amount_total": 900,
+                }
+            },
+        }
+        st_raw = json.dumps(st_payload).encode("utf-8")
+        ts = int(time.time())
+        v1 = hmac.new(b"whsec_test_stripe_secret", f"{ts}.".encode("utf-8") + st_raw, hashlib.sha256).hexdigest()
+        ok_st = self.router.handle("POST", "/api/webhooks/stripe", {"Stripe-Signature": f"t={ts},v1={v1}"}, st_raw)
+        self.assertEqual(ok_st.status, 200)
+        self.assertEqual(json.loads(ok_st.body)["result"]["plan"], "pro")
+
+        # Subsequent subscription.deleted matched via stripe_customer_id alone (no email!)
+        del_payload = {
+            "id": "evt_124",
+            "type": "customer.subscription.deleted",
+            "data": {"object": {"id": "sub_99", "customer": "cus_stripe_99", "status": "canceled"}},
+        }
+        del_raw = json.dumps(del_payload).encode("utf-8")
+        v1_del = hmac.new(b"whsec_test_stripe_secret", f"{ts}.".encode("utf-8") + del_raw, hashlib.sha256).hexdigest()
+        ok_del = self.router.handle("POST", "/api/webhooks/stripe", {"Stripe-Signature": f"t={ts},v1={v1_del}"}, del_raw)
+        self.assertEqual(ok_del.status, 200)
+        self.assertEqual(json.loads(ok_del.body)["result"]["plan"], "free")
 
 
 if __name__ == "__main__":

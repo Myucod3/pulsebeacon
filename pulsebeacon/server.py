@@ -238,13 +238,27 @@ class PulseBeaconRouter:
                 return Response.error("Heartbeat token not found", status=404)
             return Response.json({"ok": True, "heartbeat": hb["name"], "ping_count": hb["ping_count"]})
 
-        # Billing Webhook (HMAC-SHA256 verified)
+        # Billing Webhooks (Generic HMAC, Stripe native, LemonSqueezy native)
         if path == "/api/webhooks/billing" and method == "POST":
             sig = hdrs.get("x-pulsebeacon-signature", "")
             if not self.app.billing.verify_webhook_signature(body, sig):
                 return Response.error("Invalid webhook signature", status=401)
             result = self.app.billing.process_billing_webhook(self._parse_json(body))
             return Response.json({"ok": True, "updated": result})
+
+        if path == "/api/webhooks/stripe" and method == "POST":
+            sig = hdrs.get("stripe-signature", "")
+            if not self.app.billing.verify_stripe_signature(body, sig):
+                return Response.error("Invalid Stripe webhook signature", status=401)
+            result = self.app.billing.process_stripe_webhook(self._parse_json(body))
+            return Response.json({"ok": True, "result": result})
+
+        if path == "/api/webhooks/lemonsqueezy" and method == "POST":
+            sig = hdrs.get("x-signature", "")
+            if not self.app.billing.verify_lemonsqueezy_signature(body, sig):
+                return Response.error("Invalid LemonSqueezy webhook signature", status=401)
+            result = self.app.billing.process_lemonsqueezy_webhook(self._parse_json(body))
+            return Response.json({"ok": True, "result": result})
 
         # Auth endpoints
         if path == "/api/auth/register" and method == "POST":
