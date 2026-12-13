@@ -379,7 +379,7 @@ class PulseBeaconApp:
         slug = validate_slug(str(data["status_slug"])) if "status_slug" in data and data["status_slug"] else user["status_slug"]
         hide_branding = bool(data.get("hide_branding", user["hide_branding"]))
         if hide_branding and not spec.custom_branding:
-            raise QuotaError("Removing 'Powered by PulseBeacon' branding requires Pro ($9/mo) or Team.")
+            raise QuotaError("Removing 'Powered by PulseBeacon' branding requires Pro (€9/mo) or Team.")
 
         with self.db.session() as conn:
             if slug != user["status_slug"]:

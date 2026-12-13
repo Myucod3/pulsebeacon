@@ -97,7 +97,7 @@
     $("sidebar-user").innerHTML = `<strong>${esc(user.name)}</strong><br>${esc(user.email)}`;
     $("sidebar-status-link").href = public_urls.status_page;
     $("quick-status-link").href = public_urls.status_page;
-    $("plan-badge").textContent = `${billing.current_plan.name} · $${billing.current_plan.price_monthly_usd}/mo`;
+    $("plan-badge").textContent = `${billing.current_plan.name} · €${billing.current_plan.price_monthly_usd}/mo`;
     $("overview-subtitle").textContent = `Public status page: ${public_urls.status_page}`;
 
     $("kpi-uptime").textContent = `${kpis.overall_uptime_30d}%`;
@@ -249,7 +249,7 @@
               <strong>${esc(p.name)}</strong>
               ${isCur ? `<span class="pill pill-up">Current</span>` : ""}
             </div>
-            <div class="price-big" style="margin-top: 8px;">$${p.price_monthly_usd}<span>/mo</span></div>
+            <div class="price-big" style="margin-top: 8px;">€${p.price_monthly_usd}<span>/mo</span></div>
             <ul class="feature-list">
               <li>${p.max_monitors} HTTP/SSL monitors (${p.min_interval_sec}s min)</li>
               <li>${p.max_heartbeats} Cron heartbeats</li>

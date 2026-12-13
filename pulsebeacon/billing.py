@@ -41,7 +41,7 @@ class BillingService:
         usage = self.get_usage(int(user["id"]))
         if usage["monitors"] >= spec.max_monitors:
             raise QuotaError(
-                f"{spec.name} allows up to {spec.max_monitors} monitors. Upgrade to Pro ($9/mo) for 30 monitors."
+                f"{spec.name} allows up to {spec.max_monitors} monitors. Upgrade to Pro (€9/mo) for 30 monitors."
             )
         if interval_sec < spec.min_interval_sec:
             raise QuotaError(
@@ -53,7 +53,7 @@ class BillingService:
         usage = self.get_usage(int(user["id"]))
         if usage["heartbeats"] >= spec.max_heartbeats:
             raise QuotaError(
-                f"{spec.name} allows up to {spec.max_heartbeats} cron heartbeats. Upgrade to Pro ($9/mo) for 25."
+                f"{spec.name} allows up to {spec.max_heartbeats} cron heartbeats. Upgrade to Pro (€9/mo) for 25."
             )
 
     def check_channel_quota(self, user: dict[str, Any]) -> None:
