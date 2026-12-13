@@ -170,7 +170,7 @@ class PulseBeaconRouter:
     ) -> Response:
         # Healthcheck & SEO routes
         if path == "/healthz" and method == "GET":
-            return Response.json({"status": "ok", "service": "pulsebeacon"})
+            return Response.json({"status": "ok", "service": "pulsebeacon", "db_backend": self.app.db.backend})
         if path == "/robots.txt" and method == "GET":
             robots = f"User-agent: *\nAllow: /\nDisallow: /api/v1/\nSitemap: {self.app.settings.base_url}/sitemap.xml\n"
             return Response(status=200, body=robots.encode("utf-8"), content_type="text/plain; charset=utf-8")

@@ -26,7 +26,11 @@ class PulseBeaconApp:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.db = Database(settings.db_path)
+        self.db = Database(
+            settings.db_path,
+            turso_url=settings.turso_database_url,
+            turso_token=settings.turso_auth_token,
+        )
         self.auth = AuthService(self.db)
         self.alerts = AlertDispatcher(self.db, settings)
         self.billing = BillingService(self.db, settings)

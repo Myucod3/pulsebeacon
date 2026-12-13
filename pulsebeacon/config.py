@@ -71,6 +71,8 @@ class Settings:
     port: int
     base_url: str
     db_path: Path
+    turso_database_url: str
+    turso_auth_token: str
     secret_key: str
     allow_private_targets: bool
     enable_sandbox_billing: bool
@@ -120,6 +122,8 @@ class Settings:
             port=port,
             base_url=base_url,
             db_path=db_path,
+            turso_database_url=os.environ.get("TURSO_DATABASE_URL", "").strip(),
+            turso_auth_token=os.environ.get("TURSO_AUTH_TOKEN", "").strip(),
             secret_key=secret_key,
             allow_private_targets=_env_bool("PULSEBEACON_ALLOW_PRIVATE_TARGETS", False),
             enable_sandbox_billing=_env_bool("PULSEBEACON_SANDBOX_BILLING", True),

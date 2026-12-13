@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import sqlite3
 import tempfile
 import threading
 import time
@@ -75,6 +76,8 @@ class PulseBeaconEndToEndTests(unittest.TestCase):
             port=8080,
             base_url="http://127.0.0.1:8080",
             db_path=db_path,
+            turso_database_url="",
+            turso_auth_token="",
             secret_key="test-secret-key-for-unit-tests-only",
             allow_private_targets=True,
             enable_sandbox_billing=True,
@@ -400,6 +403,116 @@ class PulseBeaconEndToEndTests(unittest.TestCase):
         ok_del = self.router.handle("POST", "/api/webhooks/stripe", {"Stripe-Signature": f"t={ts},v1={v1_del}"}, del_raw)
         self.assertEqual(ok_del.status, 200)
         self.assertEqual(json.loads(ok_del.body)["result"]["plan"], "free")
+
+    def test_turso_http_pipeline_backend_end_to_end(self) -> None:
+        """Verify Turso Hrana v2 HTTP adapter against a real SQLite-backed HTTP server."""
+        mem_conn = sqlite3.connect(":memory:", check_same_thread=False)
+        mem_lock = threading.Lock()
+
+        def _val_to_hrana(v):
+            if v is None:
+                return {"type": "null"}
+            if isinstance(v, int):
+                return {"type": "integer", "value": str(v)}
+            if isinstance(v, float):
+                return {"type": "float", "value": v}
+            return {"type": "text", "value": str(v)}
+
+        def _arg_from_hrana(a):
+            t = a.get("type")
+            if t == "null":
+                return None
+            if t == "integer":
+                return int(a["value"])
+            if t == "float":
+                return float(a["value"])
+            return a.get("value")
+
+        class _MockTursoHandler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                assert self.path == "/v2/pipeline"
+                assert self.headers.get("Authorization") == "Bearer test-turso-token"
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8"))
+                results = []
+                with mem_lock:
+                    for req in body.get("requests", []):
+                        if req.get("type") == "close":
+                            results.append({"type": "ok", "response": {"type": "close"}})
+                            continue
+                        stmt = req["stmt"]
+                        args = [_arg_from_hrana(a) for a in stmt.get("args", [])]
+                        try:
+                            cur = mem_conn.execute(stmt["sql"], args)
+                            cols = [{"name": d[0]} for d in (cur.description or [])]
+                            rows = [[_val_to_hrana(c) for c in row] for row in cur.fetchall()]
+                            mem_conn.commit()
+                            results.append(
+                                {
+                                    "type": "ok",
+                                    "response": {
+                                        "type": "execute",
+                                        "result": {
+                                            "cols": cols,
+                                            "rows": rows,
+                                            "affected_row_count": cur.rowcount if cur.rowcount != -1 else 0,
+                                            "last_insert_rowid": str(cur.lastrowid) if cur.lastrowid else None,
+                                        },
+                                    },
+                                }
+                            )
+                        except Exception as exc:
+                            results.append({"type": "error", "error": {"message": str(exc)}})
+                raw = json.dumps({"results": results}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+        turso_srv = HTTPServer(("127.0.0.1", 0), _MockTursoHandler)
+        turso_port = turso_srv.server_address[1]
+        t = threading.Thread(target=turso_srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            turso_settings = Settings(
+                host="127.0.0.1",
+                port=8080,
+                base_url="http://127.0.0.1:8080",
+                db_path=Path(self.tmp.name) / "unused.db",
+                turso_database_url=f"http://127.0.0.1:{turso_port}",
+                turso_auth_token="test-turso-token",
+                secret_key="test-secret-key",
+                allow_private_targets=True,
+                enable_sandbox_billing=True,
+                webhook_signing_secret="test-wh",
+                stripe_checkout_pro_url="",
+                stripe_checkout_team_url="",
+                stripe_billing_portal_url="",
+                stripe_webhook_secret="",
+                stripe_price_pro_id="",
+                stripe_price_team_id="",
+                lemonsqueezy_checkout_pro_url="",
+                lemonsqueezy_checkout_team_url="",
+                lemonsqueezy_webhook_secret="",
+                billing_webhook_secret="test-b",
+                worker_tick_sec=5.0,
+                secure_cookies=False,
+            )
+            turso_app = PulseBeaconApp(turso_settings)
+            self.assertEqual(turso_app.db.backend, "turso")
+            user, token, csrf = turso_app.auth.register("cloud@example.com", "CloudPass123!", "Cloud Corp", slug="cloud-corp")
+            self.assertEqual(user["email"], "cloud@example.com")
+            hb = turso_app.create_heartbeat(user, {"name": "Sync Job", "period_sec": 300, "grace_sec": 60})
+            self.assertEqual(hb["name"], "Sync Job")
+            ov = turso_app.get_dashboard_overview(user)
+            self.assertEqual(ov["kpis"]["heartbeats_total"], 1)
+        finally:
+            turso_srv.shutdown()
+            turso_srv.server_close()
+            mem_conn.close()
 
 
 if __name__ == "__main__":

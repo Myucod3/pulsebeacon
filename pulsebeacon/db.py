@@ -1,13 +1,17 @@
-"""SQLite persistence layer with WAL mode, migrations, and safe concurrency."""
+"""SQLite + Turso (libSQL HTTP v2) persistence layer with safe concurrency."""
 
 from __future__ import annotations
 
+import base64
+import json
 import sqlite3
 import threading
 import time
+import urllib.error
+import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 SCHEMA_SQL = """
 PRAGMA journal_mode = WAL;
@@ -155,15 +159,170 @@ CREATE TABLE IF NOT EXISTS billing_events (
 """
 
 
-class Database:
-    """Thread-safe SQLite database wrapper."""
+class DictRow:
+    """sqlite3.Row-compatible row supporting row['col'], row[0], and dict(row)."""
 
-    def __init__(self, db_path: Path) -> None:
+    __slots__ = ("_cols", "_vals", "_map")
+
+    def __init__(self, cols: list[str], vals: list[Any]) -> None:
+        self._cols = cols
+        self._vals = vals
+        self._map = dict(zip(cols, vals))
+
+    def keys(self) -> list[str]:
+        return self._cols
+
+    def __getitem__(self, key: str | int) -> Any:
+        if isinstance(key, int):
+            return self._vals[key]
+        return self._map[key]
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self._vals)
+
+    def __len__(self) -> int:
+        return len(self._vals)
+
+
+def _encode_hrana_arg(val: Any) -> dict[str, Any]:
+    if val is None:
+        return {"type": "null"}
+    if isinstance(val, bool):
+        return {"type": "integer", "value": "1" if val else "0"}
+    if isinstance(val, int):
+        return {"type": "integer", "value": str(val)}
+    if isinstance(val, float):
+        return {"type": "float", "value": val}
+    if isinstance(val, bytes):
+        return {"type": "blob", "base64": base64.b64encode(val).decode("ascii")}
+    return {"type": "text", "value": str(val)}
+
+
+def _decode_hrana_val(cell: dict[str, Any]) -> Any:
+    ctype = cell.get("type")
+    if ctype == "null":
+        return None
+    if ctype == "integer":
+        return int(cell["value"])
+    if ctype == "float":
+        return float(cell["value"])
+    if ctype == "blob":
+        return base64.b64decode(cell.get("base64", ""))
+    return cell.get("value")
+
+
+class TursoCursor:
+    def __init__(self, rows: list[DictRow], rowcount: int, lastrowid: int | None) -> None:
+        self._rows = rows
+        self._idx = 0
+        self.rowcount = rowcount
+        self.lastrowid = lastrowid
+
+    def fetchone(self) -> DictRow | None:
+        if self._idx >= len(self._rows):
+            return None
+        row = self._rows[self._idx]
+        self._idx += 1
+        return row
+
+    def fetchall(self) -> list[DictRow]:
+        out = self._rows[self._idx :]
+        self._idx = len(self._rows)
+        return out
+
+
+class TursoConnection:
+    """Zero-dependency Turso libSQL Hrana v2 HTTP client with sqlite3-like API."""
+
+    def __init__(self, base_url: str, auth_token: str) -> None:
+        url = base_url.strip().rstrip("/")
+        if url.startswith("libsql://"):
+            url = "https://" + url[len("libsql://") :]
+        self._endpoint = f"{url}/v2/pipeline"
+        self._auth_token = auth_token
+
+    def _post_pipeline(self, requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        payload = json.dumps({"requests": requests + [{"type": "close"}]}, separators=(",", ":")).encode("utf-8")
+        headers = {"Content-Type": "application/json", "User-Agent": "PulseBeacon-DB/1.0"}
+        if self._auth_token:
+            headers["Authorization"] = f"Bearer {self._auth_token}"
+        req = urllib.request.Request(self._endpoint, data=payload, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")[:300]
+            exc.close()
+            raise sqlite3.OperationalError(f"Turso HTTP {exc.code}: {detail}") from exc
+        except Exception as exc:
+            raise sqlite3.OperationalError(f"Turso connection error: {exc}") from exc
+
+        results = data.get("results") or []
+        for item in results:
+            if item.get("type") == "error":
+                msg = (item.get("error") or {}).get("message", "Unknown Turso SQL error")
+                if "UNIQUE" in msg or "CONSTRAINT" in msg:
+                    raise sqlite3.IntegrityError(msg)
+                raise sqlite3.OperationalError(msg)
+        return results
+
+    def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> TursoCursor:
+        stmt: dict[str, Any] = {"sql": sql}
+        if params:
+            stmt["args"] = [_encode_hrana_arg(v) for v in params]
+        results = self._post_pipeline([{"type": "execute", "stmt": stmt}])
+        res = ((results[0].get("response") or {}).get("result")) or {}
+        cols = [str(c.get("name", "")) for c in (res.get("cols") or [])]
+        rows = [
+            DictRow(cols, [_decode_hrana_val(cell) for cell in raw_row])
+            for raw_row in (res.get("rows") or [])
+        ]
+        rowcount = int(res.get("affected_row_count") or 0)
+        raw_id = res.get("last_insert_rowid")
+        lastrowid = int(raw_id) if raw_id is not None else None
+        return TursoCursor(rows=rows, rowcount=rowcount, lastrowid=lastrowid)
+
+    def executescript(self, script: str) -> None:
+        stmts: list[dict[str, Any]] = []
+        for chunk in script.split(";"):
+            sql = chunk.strip()
+            if not sql:
+                continue
+            if sql.upper().startswith("PRAGMA JOURNAL_MODE") or sql.upper().startswith("PRAGMA SYNCHRONOUS"):
+                continue
+            stmts.append({"type": "execute", "stmt": {"sql": sql}})
+        if stmts:
+            self._post_pipeline(stmts)
+
+    def commit(self) -> None:
+        return
+
+    def rollback(self) -> None:
+        return
+
+    def close(self) -> None:
+        return
+
+
+class Database:
+    """Thread-safe SQLite / Turso cloud database wrapper."""
+
+    def __init__(
+        self,
+        db_path: Path,
+        turso_url: str = "",
+        turso_token: str = "",
+    ) -> None:
         self.db_path = Path(db_path)
+        self.turso_url = turso_url.strip()
+        self.turso_token = turso_token.strip()
+        self.backend = "turso" if self.turso_url else "sqlite"
         self._lock = threading.RLock()
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self) -> Any:
+        if self.turso_url:
+            return TursoConnection(self.turso_url, self.turso_token)
         conn = sqlite3.connect(str(self.db_path), timeout=15.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
@@ -179,7 +338,7 @@ class Database:
                 conn.close()
 
     @contextmanager
-    def session(self) -> Iterator[sqlite3.Connection]:
+    def session(self) -> Iterator[Any]:
         with self._lock:
             conn = self._connect()
             try:
