@@ -81,6 +81,7 @@ class PulseBeaconEndToEndTests(unittest.TestCase):
             webhook_signing_secret="test-webhook-secret",
             stripe_checkout_pro_url="",
             stripe_checkout_team_url="",
+            stripe_billing_portal_url="",
             stripe_webhook_secret="whsec_test_stripe_secret",
             stripe_price_pro_id="price_pro_test",
             stripe_price_team_id="price_team_test",

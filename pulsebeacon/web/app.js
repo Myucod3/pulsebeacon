@@ -260,8 +260,10 @@
             ${isCur ? `<div class="small muted" style="margin-top:12px;">Usage: ${usage.monitors}/${p.max_monitors} monitors · ${usage.heartbeats}/${p.max_heartbeats} crons · ${usage.alert_channels}/${p.max_alert_channels} alerts</div>` : ""}
           </div>
           <div>
-            ${isCur ? `<button class="btn" disabled style="width:100%; opacity:0.6;">Active Plan</button>`
-              : `<button class="btn ${p.id === "pro" ? "btn-primary" : ""}" style="width:100%;" onclick="PB.selectPlan('${p.id}')">${billing.live_checkout_configured && p.id !== "free" ? "Upgrade via Checkout →" : "Switch to " + esc(p.name)}</button>`}
+            ${isCur ? (billing.billing_portal_url && p.id !== "free"
+                ? `<a class="btn" style="width:100%;" href="${esc(billing.billing_portal_url)}" target="_blank" rel="noopener">Manage Billing &amp; Invoices ↗</a>`
+                : `<button class="btn" disabled style="width:100%; opacity:0.6;">Active Plan</button>`)
+              : `<button class="btn ${p.id === "pro" ? "btn-primary" : ""}" style="width:100%;" onclick="PB.selectPlan('${p.id}')">${billing.live_checkout_configured && p.id !== "free" ? "Upgrade via Stripe →" : "Switch to " + esc(p.name)}</button>`}
           </div>
         </div>
       `;
@@ -297,6 +299,11 @@
         $("auth-view").classList.add("hidden");
         $("app-view").classList.remove("hidden");
         await loadOverview();
+        if (new URLSearchParams(location.search).get("upgraded") === "1") {
+          toast("Payment received! Your PulseBeacon subscription is active.");
+          history.replaceState({}, "", "/app");
+          switchSection("billing");
+        }
       }
     } catch (e) {
       console.error(e);

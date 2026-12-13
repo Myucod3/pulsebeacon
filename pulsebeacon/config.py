@@ -77,6 +77,7 @@ class Settings:
     webhook_signing_secret: str
     stripe_checkout_pro_url: str
     stripe_checkout_team_url: str
+    stripe_billing_portal_url: str
     stripe_webhook_secret: str
     stripe_price_pro_id: str
     stripe_price_team_id: str
@@ -125,6 +126,7 @@ class Settings:
             webhook_signing_secret=os.environ.get("PULSEBEACON_WEBHOOK_SIGNING_SECRET", secret_key[:32]),
             stripe_checkout_pro_url=os.environ.get("STRIPE_CHECKOUT_PRO_URL", "").strip(),
             stripe_checkout_team_url=os.environ.get("STRIPE_CHECKOUT_TEAM_URL", "").strip(),
+            stripe_billing_portal_url=os.environ.get("STRIPE_BILLING_PORTAL_URL", "").strip(),
             stripe_webhook_secret=os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip(),
             stripe_price_pro_id=os.environ.get("STRIPE_PRICE_PRO_ID", "").strip(),
             stripe_price_team_id=os.environ.get("STRIPE_PRICE_TEAM_ID", "").strip(),

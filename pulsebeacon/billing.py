@@ -392,5 +392,6 @@ class BillingService:
             "provider": provider,
             "sandbox_enabled": self.settings.enable_sandbox_billing,
             "live_checkout_configured": provider in {"stripe", "lemonsqueezy"},
+            "billing_portal_url": self.settings.stripe_billing_portal_url or None,
             "events": events,
         }
