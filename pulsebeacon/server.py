@@ -168,9 +168,22 @@ class PulseBeaconRouter:
         body: bytes,
         client_ip: str,
     ) -> Response:
-        # Healthcheck
+        # Healthcheck & SEO routes
         if path == "/healthz" and method == "GET":
             return Response.json({"status": "ok", "service": "pulsebeacon"})
+        if path == "/robots.txt" and method == "GET":
+            robots = f"User-agent: *\nAllow: /\nDisallow: /api/v1/\nSitemap: {self.app.settings.base_url}/sitemap.xml\n"
+            return Response(status=200, body=robots.encode("utf-8"), content_type="text/plain; charset=utf-8")
+        if path == "/sitemap.xml" and method == "GET":
+            base = self.app.settings.base_url
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f"  <url><loc>{base}/</loc><priority>1.0</priority></url>\n"
+                f"  <url><loc>{base}/s/acme-cloud</loc><priority>0.8</priority></url>\n"
+                "</urlset>\n"
+            )
+            return Response(status=200, body=xml.encode("utf-8"), content_type="application/xml; charset=utf-8")
 
         # Static UI pages & assets
         if method == "GET":
@@ -364,6 +377,27 @@ class PulseBeaconRouter:
             if path == "/api/v1/billing/checkout" and method == "POST":
                 data = self._parse_json(body)
                 return Response.json(self.app.billing.build_checkout_url(user, str(data.get("plan", "pro"))))
+
+            if path == "/api/v1/billing/request-upgrade" and method == "POST":
+                data = self._parse_json(body)
+                plan = str(data.get("plan", "pro")).lower()
+                if plan not in {"pro", "team"}:
+                    raise ValueError("Choose 'pro' or 'team'.")
+                now = self.app.db.now()
+                with self.app.db.session() as conn:
+                    conn.execute(
+                        """
+                        INSERT INTO billing_events (user_id, provider, event_type, plan, amount_cents, reference_id, created_at)
+                        VALUES (?, 'manual_request', 'upgrade.requested', ?, ?, ?, ?)
+                        """,
+                        (uid, plan, 900 if plan == "pro" else 2900, user["email"], now),
+                    )
+                return Response.json(
+                    {
+                        "ok": True,
+                        "message": f"Upgrade request for {plan.upper()} recorded for {user['email']}. Payment link will be sent shortly!",
+                    }
+                )
 
             if path == "/api/v1/billing/sandbox-plan" and method == "POST":
                 if not self.app.settings.enable_sandbox_billing:

@@ -1,7 +1,10 @@
 # PulseBeacon — Uptime, SSL & Cron Monitoring + Public Status Pages
 
-[![CI](https://github.com/myucod3/pulsebeacon/actions/workflows/ci.yml/badge.svg)](https://github.com/myucod3/pulsebeacon/actions/workflows/ci.yml)
+[![CI](https://github.com/Myucod3/pulsebeacon/actions/workflows/ci.yml/badge.svg)](https://github.com/Myucod3/pulsebeacon/actions/workflows/ci.yml)
+[![Live Status](https://pulsebeacon.onrender.com/badge/acme-cloud.svg)](https://pulsebeacon.onrender.com/s/acme-cloud)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+
+**Live Demo:** [https://pulsebeacon.onrender.com](https://pulsebeacon.onrender.com) · **Public Status Demo:** [https://pulsebeacon.onrender.com/s/acme-cloud](https://pulsebeacon.onrender.com/s/acme-cloud)
 
 **PulseBeacon** is a zero-dependency, production-ready micro-SaaS built in pure Python 3 + SQLite (WAL mode) + vanilla HTML/CSS/JS. It needs **zero external packages** to run locally and deploys cleanly via Docker, Render, Fly.io, or a $4/mo VPS.
 

@@ -370,6 +370,12 @@
             window.open(checkout.checkout_url, "_blank", "noopener");
             return;
           }
+          if (checkout.mode === "unconfigured") {
+            const req = await api("/api/v1/billing/request-upgrade", { method: "POST", body: { plan: planId } });
+            toast(req.message);
+            await loadOverview();
+            return;
+          }
         }
         await api("/api/v1/billing/sandbox-plan", { method: "POST", body: { plan: planId } });
         toast(`Switched workspace plan to ${planId.toUpperCase()}`);
