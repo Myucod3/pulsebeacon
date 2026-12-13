@@ -83,7 +83,8 @@ class Settings:
 
     @classmethod
     def from_env(cls, db_override: str | None = None) -> "Settings":
-        root = Path(os.environ.get("PULSEBEACON_DATA_DIR", Path.cwd() / "data"))
+        project_root = Path(__file__).resolve().parent.parent
+        root = Path(os.environ.get("PULSEBEACON_DATA_DIR", project_root / "data"))
         root.mkdir(parents=True, exist_ok=True)
         db_path = Path(db_override) if db_override else Path(
             os.environ.get("PULSEBEACON_DB_PATH", str(root / "pulsebeacon.db"))

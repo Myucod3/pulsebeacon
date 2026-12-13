@@ -414,7 +414,10 @@ def make_http_server(app: PulseBeaconApp, host: str, port: int) -> ThreadingHTTP
         do_DELETE = _serve
         do_HEAD = _serve
 
-    return ThreadingHTTPServer((host, port), Handler)
+    class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+        allow_reuse_address = True
+
+    return ReusableThreadingHTTPServer((host, port), Handler)
 
 
 def make_wsgi_app(app: PulseBeaconApp) -> Callable[..., list[bytes]]:
