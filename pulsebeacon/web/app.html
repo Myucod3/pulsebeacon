@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseBeacon — Dashboard</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <!-- Auth Gate -->
+  <div id="auth-view" class="auth-wrap">
+    <div class="card auth-card">
+      <div class="row-between" style="margin-bottom: 18px;">
+        <a class="brand" href="/"><span class="brand-dot"></span><span>PulseBeacon</span></a>
+        <a class="muted small" href="/s/acme-cloud">Live Demo →</a>
+      </div>
+
+      <div class="row-gap" style="margin-bottom: 18px;">
+        <button class="btn btn-sm" id="tab-login-btn" type="button">Sign In</button>
+        <button class="btn btn-sm" id="tab-signup-btn" type="button">Create Account</button>
+      </div>
+
+      <form id="login-form" class="form-grid">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="login-email" required placeholder="you@startup.com">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" type="submit">Sign In to Dashboard</button>
+        <button class="btn btn-ghost btn-sm" id="fill-demo-btn" type="button">Fill Demo Account (founder@pulsebeacon.demo)</button>
+      </form>
+
+      <form id="signup-form" class="form-grid hidden">
+        <div class="field">
+          <label>Workspace / Product Name</label>
+          <input type="text" id="signup-name" required placeholder="Acme Cloud">
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="signup-email" required placeholder="founder@acme.io">
+        </div>
+        <div class="field">
+          <label>Password (8+ characters)</label>
+          <input type="password" id="signup-password" required minlength="8" placeholder="Create a strong password">
+        </div>
+        <div class="field">
+          <label>Public Status Page Slug (optional)</label>
+          <input type="text" id="signup-slug" placeholder="acme-cloud">
+        </div>
+        <button class="btn btn-primary" type="submit">Launch Free Workspace →</button>
+      </form>
+
+      <p id="auth-error" class="small" style="color: #f87171; margin-top: 12px;"></p>
+    </div>
+  </div>
+
+  <!-- Authenticated SaaS App -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="/" style="padding: 6px 8px 14px;">
+        <span class="brand-dot"></span>
+        <span>PulseBeacon</span>
+      </a>
+      <button class="side-item active" data-section="overview">Overview</button>
+      <button class="side-item" data-section="monitors">HTTP &amp; SSL Monitors</button>
+      <button class="side-item" data-section="heartbeats">Cron Heartbeats</button>
+      <button class="side-item" data-section="incidents">Incidents</button>
+      <button class="side-item" data-section="alerts">Alert Channels</button>
+      <button class="side-item" data-section="statuspage">Status Page &amp; Badges</button>
+      <button class="side-item" data-section="billing">Plan, Billing &amp; API</button>
+
+      <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); display: grid; gap: 8px;">
+        <div class="small muted" id="sidebar-user" style="padding: 0 8px;"></div>
+        <a class="btn btn-sm" id="sidebar-status-link" target="_blank" rel="noopener">Open Public Status ↗</a>
+        <button class="btn btn-ghost btn-sm" id="logout-btn" type="button">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main-pane">
+      <!-- Overview -->
+      <section id="sec-overview" class="panel">
+        <div class="row-between" style="margin-bottom: 20px;">
+          <div>
+            <h1 style="margin: 0; font-size: 1.65rem;">Workspace Overview</h1>
+            <div class="muted small" id="overview-subtitle">Real-time monitoring telemetry</div>
+          </div>
+          <div class="row-gap">
+            <span class="pill pill-up" id="plan-badge">Plan</span>
+            <button class="btn btn-sm" id="refresh-btn" type="button">↻ Refresh</button>
+            <button class="btn btn-primary btn-sm" data-jump="monitors" type="button">+ New Monitor</button>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom: 22px;">
+          <div class="card">
+            <div class="kpi-label">30-Day Uptime</div>
+            <div class="kpi-value" id="kpi-uptime">--%</div>
+            <div class="kpi-sub">Across active monitors</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Avg Latency</div>
+            <div class="kpi-value" id="kpi-latency">-- ms</div>
+            <div class="kpi-sub">Global response speed</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Monitors Health</div>
+            <div class="kpi-value" id="kpi-monitors">0 / 0</div>
+            <div class="kpi-sub" id="kpi-ssl-sub">0 SSL expiring soon</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Open Incidents</div>
+            <div class="kpi-value" id="kpi-incidents">0</div>
+            <div class="kpi-sub" id="kpi-hb-sub">0 cron jobs tracked</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom: 12px;">
+            <h3 style="margin: 0;">Active Monitors Snapshot</h3>
+            <a class="small" style="color: var(--accent);" id="quick-status-link" target="_blank" rel="noopener">View public status page ↗</a>
+          </div>
+          <div id="overview-monitors-list" class="form-grid"></div>
+        </div>
+      </section>
+
+      <!-- Monitors -->
+      <section id="sec-monitors" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">HTTP, Keyword &amp; SSL Monitors</h1>
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 style="margin: 0 0 12px;">Add Monitor</h3>
+          <form id="monitor-form" class="grid-3">
+            <div class="field"><label>Name</label><input id="mon-name" required placeholder="Production API"></div>
+            <div class="field"><label>Target URL</label><input id="mon-url" type="url" required placeholder="https://example.com/health"></div>
+            <div class="field">
+              <label>Check Interval</label>
+              <select id="mon-interval">
+                <option value="300">Every 5 minutes (Starter)</option>
+                <option value="60">Every 1 minute (Pro)</option>
+                <option value="30">Every 30 seconds (Team)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>HTTP Method</label>
+              <select id="mon-method"><option>GET</option><option>HEAD</option><option>POST</option></select>
+            </div>
+            <div class="field"><label>Expected Status</label><input id="mon-status" type="number" value="200"></div>
+            <div class="field"><label>Optional Body Keyword</label><input id="mon-keyword" placeholder="ok"></div>
+            <div style="grid-column: 1 / -1;" class="row-between">
+              <label class="row-gap small muted"><input type="checkbox" id="mon-public" checked style="width:auto;"> Show on public status page</label>
+              <button class="btn btn-primary" type="submit">+ Create &amp; Run Check</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Monitor</th>
+                  <th>Status</th>
+                  <th>24h Uptime</th>
+                  <th>Latency &amp; SSL</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="monitors-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Heartbeats -->
+      <section id="sec-heartbeats" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">Cron &amp; Backup Heartbeats (Dead-Man's Switch)</h1>
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 style="margin: 0 0 12px;">Create Cron Heartbeat</h3>
+          <form id="hb-form" class="grid-3">
+            <div class="field"><label>Job Name</label><input id="hb-name" required placeholder="Nightly Postgres Backup"></div>
+            <div class="field">
+              <label>Expected Every (seconds)</label>
+              <select id="hb-period">
+                <option value="300">Every 5 minutes (300s)</option>
+                <option value="3600" selected>Every 1 hour (3600s)</option>
+                <option value="86400">Every 24 hours (86400s)</option>
+              </select>
+            </div>
+            <div class="field"><label>Grace Window (seconds)</label><input id="hb-grace" type="number" value="300"></div>
+            <div style="grid-column: 1 / -1; text-align: right;">
+              <button class="btn btn-primary" type="submit">+ Generate Ping URL</button>
+            </div>
+          </form>
+        </div>
+        <div id="heartbeats-list" class="form-grid"></div>
+      </section>
+
+      <!-- Incidents -->
+      <section id="sec-incidents" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">Incident Timeline &amp; Maintenance</h1>
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 style="margin: 0 0 12px;">Post Manual Incident / Maintenance Notice</h3>
+          <form id="inc-form" class="grid-2">
+            <div class="field"><label>Title</label><input id="inc-title" required placeholder="Scheduled database migration"></div>
+            <div class="field">
+              <label>Severity</label>
+              <select id="inc-severity">
+                <option value="minor">Minor</option>
+                <option value="major">Major</option>
+                <option value="critical">Critical</option>
+                <option value="maintenance">Maintenance</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: 1 / -1;"><label>Update Message</label><textarea id="inc-message" rows="2" placeholder="We are investigating elevated error rates..."></textarea></div>
+            <div style="grid-column: 1 / -1; text-align: right;">
+              <button class="btn btn-primary" type="submit">Publish Incident</button>
+            </div>
+          </form>
+        </div>
+        <div id="incidents-list" class="form-grid"></div>
+      </section>
+
+      <!-- Alert Channels -->
+      <section id="sec-alerts" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">Alert Channels &amp; Delivery Logs</h1>
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 style="margin: 0 0 12px;">Connect Alert Destination</h3>
+          <form id="channel-form" class="grid-3">
+            <div class="field"><label>Channel Name</label><input id="ch-name" required placeholder="Ops Discord"></div>
+            <div class="field">
+              <label>Type</label>
+              <select id="ch-type">
+                <option value="discord">Discord Webhook</option>
+                <option value="slack">Slack Incoming Webhook</option>
+                <option value="telegram">Telegram Bot Webhook</option>
+                <option value="webhook">Signed JSON Webhook</option>
+              </select>
+            </div>
+            <div class="field"><label>Webhook URL</label><input id="ch-url" type="url" required placeholder="https://discord.com/api/webhooks/..."></div>
+            <div style="grid-column: 1 / -1; text-align: right;">
+              <button class="btn btn-primary" type="submit">+ Add Channel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin: 0 0 12px;">Configured Channels</h3>
+            <div id="channels-list" class="form-grid"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin: 0 0 12px;">Recent Alert Deliveries</h3>
+            <div id="alert-logs-list" class="form-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Public Status Page & Viral Badges -->
+      <section id="sec-statuspage" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">Public Status Page &amp; Embeddable SVG Badges</h1>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin: 0 0 14px;">Branding &amp; URL</h3>
+            <form id="settings-form" class="form-grid">
+              <div class="field"><label>Public Slug (/s/slug)</label><input id="set-slug" required></div>
+              <div class="field"><label>Page Title</label><input id="set-title" required></div>
+              <div class="field"><label>Subtitle</label><input id="set-subtitle"></div>
+              <div class="field"><label>Brand Accent (Hex)</label><input id="set-accent" value="#10b981"></div>
+              <label class="row-gap small muted">
+                <input type="checkbox" id="set-hide-branding" style="width:auto;">
+                Hide "Powered by PulseBeacon" footer (Pro / Team)
+              </label>
+              <button class="btn btn-primary" type="submit">Save Status Page Settings</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3 style="margin: 0 0 14px;">Share &amp; Embed (Free Organic Growth)</h3>
+            <div class="form-grid">
+              <div>
+                <div class="small muted" style="margin-bottom: 6px;">Live SVG Badge Preview</div>
+                <img id="badge-preview" alt="Status badge">
+              </div>
+              <div>
+                <div class="small muted" style="margin-bottom: 6px;">Public Status Page URL</div>
+                <div class="code-box" id="code-status-url"></div>
+              </div>
+              <div>
+                <div class="small muted" style="margin-bottom: 6px;">GitHub README Markdown</div>
+                <div class="code-box" id="code-badge-md"></div>
+              </div>
+              <div>
+                <div class="small muted" style="margin-bottom: 6px;">RSS Feed &amp; Public JSON API</div>
+                <div class="code-box" id="code-rss-url"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Billing & API Keys -->
+      <section id="sec-billing" class="panel hidden">
+        <h1 style="margin: 0 0 18px; font-size: 1.55rem;">Subscription, Usage &amp; API Keys</h1>
+        <div class="grid-3" id="billing-plans-grid" style="margin-bottom: 22px;"></div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom: 14px;">
+            <div>
+              <h3 style="margin: 0;">REST API Keys</h3>
+              <div class="small muted">Use <span class="mono">Authorization: Bearer pb_live_...</span> to automate monitors.</div>
+            </div>
+            <form id="apikey-form" class="row-gap">
+              <input id="apikey-name" placeholder="CI / Deploy Key" style="width: 210px;">
+              <button class="btn btn-primary btn-sm" type="submit">+ Generate Key</button>
+            </form>
+          </div>
+          <div id="new-apikey-box" class="code-box hidden" style="margin-bottom: 12px;"></div>
+          <div id="apikeys-list" class="form-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

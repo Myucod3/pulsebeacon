@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Status — PulseBeacon</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-dot" id="brand-dot"></span>
+        <span id="page-title">Service Status</span>
+      </div>
+      <div class="row-gap">
+        <a class="btn btn-sm" id="rss-link" href="#">RSS Feed</a>
+        <a class="btn btn-sm" id="json-link" href="#">JSON API</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding: 36px 22px 64px; max-width: 900px;">
+    <p class="muted" id="page-subtitle" style="margin: 0 0 18px;"></p>
+
+    <div id="overall-banner" class="card" style="margin-bottom: 24px;">
+      <div class="row-between">
+        <div class="row-gap">
+          <span id="overall-pill" class="pill pill-up">Loading...</span>
+          <strong id="overall-label" style="font-size: 1.15rem;">Checking live telemetry...</strong>
+        </div>
+        <div class="small muted" id="overall-uptime"></div>
+      </div>
+    </div>
+
+    <h3 style="margin: 0 0 12px;">Monitored Services</h3>
+    <div id="services-list" class="form-grid" style="margin-bottom: 28px;"></div>
+
+    <div id="heartbeats-wrap" class="hidden" style="margin-bottom: 28px;">
+      <h3 style="margin: 0 0 12px;">Scheduled Jobs &amp; Crons</h3>
+      <div id="heartbeats-list" class="form-grid"></div>
+    </div>
+
+    <h3 style="margin: 0 0 12px;">Recent Incidents</h3>
+    <div id="incidents-list" class="form-grid"></div>
+
+    <div id="viral-footer" style="margin-top: 46px; padding-top: 20px; border-top: 1px solid var(--border); text-align: center;">
+      <a href="/" class="pill pill-up">
+        <span class="dot dot-up"></span>
+        Powered by PulseBeacon — Launch your free status page in 30 seconds →
+      </a>
+    </div>
+  </main>
+
+  <script>
+    const slug = location.pathname.replace(/^\/s\//, "").replace(/\/$/, "");
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+    function fmtDate(ts) {
+      if (!ts) return "—";
+      return new Date(ts * 1000).toLocaleString();
+    }
+    function spark(series, accent) {
+      if (!series || series.length < 2) return "";
+      const vals = series.map((p) => p.ms);
+      const maxV = Math.max(100, ...vals);
+      const w = 140, h = 26;
+      const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * w).toFixed(1)},${(h - (v / maxV) * (h - 4) - 2).toFixed(1)}`).join(" ");
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${esc(accent)}" stroke-width="2" points="${pts}"/></svg>`;
+    }
+
+    async function load() {
+      const res = await fetch(`/api/public/status/${encodeURIComponent(slug)}`);
+      if (!res.ok) {
+        document.getElementById("overall-label").textContent = "Status page not found";
+        document.getElementById("overall-pill").className = "pill pill-down";
+        document.getElementById("overall-pill").textContent = "404";
+        return;
+      }
+      const d = await res.json();
+      document.title = `${d.title} — Status`;
+      document.documentElement.style.setProperty("--accent", d.brand_accent || "#10b981");
+      document.getElementById("page-title").textContent = d.title;
+      document.getElementById("page-subtitle").textContent = d.subtitle;
+      document.getElementById("rss-link").href = `/s/${encodeURIComponent(slug)}/rss.xml`;
+      document.getElementById("json-link").href = `/api/public/status/${encodeURIComponent(slug)}`;
+
+      const pill = document.getElementById("overall-pill");
+      pill.className = "pill " + (d.overall_state === "operational" ? "pill-up" : d.overall_state === "degraded" ? "pill-warn" : "pill-down");
+      pill.textContent = d.overall_state.toUpperCase();
+      document.getElementById("overall-label").textContent = d.overall_label;
+      document.getElementById("overall-uptime").textContent = `30-day uptime: ${d.overall_uptime_30d}% · Updated ${fmtDate(d.updated_at)}`;
+
+      document.getElementById("viral-footer").classList.toggle("hidden", !d.show_branding);
+
+      const servicesEl = document.getElementById("services-list");
+      servicesEl.innerHTML = d.monitors.length ? d.monitors.map((m) => `
+        <div class="card">
+          <div class="row-between">
+            <div class="row-gap">
+              <strong>${esc(m.name)}</strong>
+              <span class="pill ${m.current_status === "up" ? "pill-up" : m.current_status === "down" ? "pill-down" : "pill-muted"}">${esc(m.current_status.toUpperCase())}</span>
+              ${m.ssl_days_left != null ? `<span class="pill ${m.ssl_days_left <= 14 ? "pill-warn" : "pill-muted"}">SSL ${m.ssl_days_left}d</span>` : ""}
+            </div>
+            <div class="row-gap">
+              ${spark(m.latency_series, d.brand_accent || "#10b981")}
+              <span class="small muted">${m.last_latency_ms != null ? m.last_latency_ms + " ms · " : ""}${m.uptime_30d}% uptime</span>
+            </div>
+          </div>
+          <div class="uptime-bars">
+            ${m.daily_bars.map((b) => `<div class="bar ${b.state}" title="${b.uptime != null ? b.uptime + '% (' + b.checks + ' checks)' : 'No data'}"></div>`).join("")}
+          </div>
+          <div class="row-between small muted" style="margin-top: 6px;">
+            <span>30 days ago</span>
+            <span>Today</span>
+          </div>
+        </div>
+      `).join("") : `<div class="card muted small">No public monitors listed yet.</div>`;
+
+      if (d.heartbeats.length) {
+        document.getElementById("heartbeats-wrap").classList.remove("hidden");
+        document.getElementById("heartbeats-list").innerHTML = d.heartbeats.map((h) => `
+          <div class="card row-between">
+            <div>
+              <strong>${esc(h.name)}</strong>
+              <div class="small muted">Expected every ${h.period_sec}s · Last check-in: ${fmtDate(h.last_ping_at)}</div>
+            </div>
+            <span class="pill ${h.current_status === "up" ? "pill-up" : h.current_status === "down" ? "pill-down" : "pill-muted"}">${esc(h.current_status.toUpperCase())}</span>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("incidents-list").innerHTML = d.incidents.length ? d.incidents.map((i) => `
+        <div class="card">
+          <div class="row-between">
+            <strong>${esc(i.title)}</strong>
+            <span class="pill ${i.resolved_at ? "pill-up" : "pill-down"}">${esc(i.status.toUpperCase())}</span>
+          </div>
+          <p class="small muted" style="margin: 8px 0 6px;">${esc(i.message || "")}</p>
+          <div class="small muted">Started: ${fmtDate(i.started_at)} ${i.resolved_at ? "· Resolved: " + fmtDate(i.resolved_at) : ""}</div>
+        </div>
+      `).join("") : `<div class="card muted small">No incidents reported in the last 30 days.</div>`;
+    }
+    load();
+  </script>
+</body>
+</html>

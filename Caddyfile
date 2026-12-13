@@ -1,0 +1,5 @@
+# Replace with your domain (automatic HTTPS via Let's Encrypt)
+{$PULSEBEACON_DOMAIN:localhost} {
+    encode gzip zstd
+    reverse_proxy pulsebeacon:8080
+}

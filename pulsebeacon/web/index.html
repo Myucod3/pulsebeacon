@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseBeacon — Uptime, SSL &amp; Cron Monitoring + Public Status Pages</title>
+  <meta name="description" content="Monitor websites, APIs, SSL certificates, and cron jobs. Ship a gorgeous public status page and live README uptime badge in 30 seconds.">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <span class="brand-dot"></span>
+        <span>PulseBeacon</span>
+      </a>
+      <nav class="nav-links hide-sm">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="/s/acme-cloud">Live Status Demo</a>
+      </nav>
+      <div class="row-gap">
+        <a class="btn btn-ghost" href="/app#login">Sign in</a>
+        <a class="btn btn-primary" href="/app#signup">Start Free</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <span class="pill pill-up"><span class="dot dot-up"></span> Zero-bloat uptime + cron monitoring for indie SaaS &amp; teams</span>
+        <h1>Know before your users do.<br>Launch a live status page in 30s.</h1>
+        <p>
+          HTTP/API uptime checks, SSL expiry alerts, dead-man's switch cron heartbeats, Discord/Slack/Webhook alerts,
+          and an instant public status page with embeddable SVG badges — at 1/3 the price of legacy tools.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/app#signup">Create Free Account →</a>
+          <a class="btn" href="/s/acme-cloud">View Live Status Page</a>
+          <a class="btn btn-ghost" href="#pricing">See $9/mo Pro Plan</a>
+        </div>
+
+        <div class="card" style="margin: 42px auto 0; max-width: 880px; text-align: left;">
+          <div class="row-between" style="margin-bottom: 14px;">
+            <div class="row-gap">
+              <span class="pill pill-up"><span class="dot dot-up"></span> All Systems Operational</span>
+              <span class="muted small">Acme Cloud · 99.96% 30-day uptime</span>
+            </div>
+            <img src="/badge/acme-cloud.svg" alt="Live status badge" onerror="this.style.display='none'">
+          </div>
+          <div class="grid-3">
+            <div style="background: var(--bg); padding: 14px; border-radius: 10px; border: 1px solid var(--border);">
+              <div class="row-between"><strong>Core REST API</strong><span class="pill pill-up">84 ms</span></div>
+              <div class="uptime-bars" id="demo-bars-1"></div>
+            </div>
+            <div style="background: var(--bg); padding: 14px; border-radius: 10px; border: 1px solid var(--border);">
+              <div class="row-between"><strong>Checkout &amp; Billing</strong><span class="pill pill-warn">SSL 11d</span></div>
+              <div class="uptime-bars" id="demo-bars-2"></div>
+            </div>
+            <div style="background: var(--bg); padding: 14px; border-radius: 10px; border: 1px solid var(--border);">
+              <div class="row-between"><strong>Nightly DB Backup</strong><span class="pill pill-up">Cron OK</span></div>
+              <div class="muted small" style="margin-top: 12px;">Last ping 18m ago · 24h cadence<br><span class="mono" style="color:#a7f3d0;">curl -fsS /ping/hb_...</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <h2 class="section-title">Everything you need to sleep soundly</h2>
+        <p class="section-sub">One focused tool replacing expensive uptime monitors, cron trackers, and status pages.</p>
+        <div class="grid-3">
+          <div class="card">
+            <span class="pill pill-up">HTTP + Keyword + SSL</span>
+            <h3 style="margin: 12px 0 8px;">Instant Endpoint Checks</h3>
+            <p class="muted small">Verify status codes, response latency, body keywords, and automatically warn before SSL certificates expire.</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-up">Dead-Man's Switch</span>
+            <h3 style="margin: 12px 0 8px;">Cron &amp; Backup Heartbeats</h3>
+            <p class="muted small">Append a 1-line <span class="mono">curl</span> ping to your backup scripts or queues. If a job silently stops running, we alert immediately.</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-up">Built-in Trust</span>
+            <h3 style="margin: 12px 0 8px;">Public Status Page &amp; SVG Badges</h3>
+            <p class="muted small">Share <span class="mono">/s/your-app</span>, expose RSS &amp; JSON feeds, and embed a live SVG uptime badge in your GitHub README or footer.</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-up">Zero Noise</span>
+            <h3 style="margin: 12px 0 8px;">Discord, Slack &amp; Signed Webhooks</h3>
+            <p class="muted small">HMAC-SHA256 signed webhook payloads plus native Discord, Slack, and Telegram formatting with delivery logs.</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-up">Auto Incidents</span>
+            <h3 style="margin: 12px 0 8px;">Incident Timeline &amp; Maintenance</h3>
+            <p class="muted small">Outages automatically open and resolve incidents on your timeline, or post manual updates during planned maintenance.</p>
+          </div>
+          <div class="card">
+            <span class="pill pill-up">Developer First</span>
+            <h3 style="margin: 12px 0 8px;">REST API &amp; CSV Export</h3>
+            <p class="muted small">Automate monitor provisioning with bearer API keys and export raw check logs as CSV anytime.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pricing">
+      <div class="container">
+        <h2 class="section-title">Simple, founder-friendly pricing</h2>
+        <p class="section-sub">Start free forever. Upgrade only when your product grows.</p>
+        <div class="grid-3">
+          <div class="card pricing-card">
+            <div>
+              <span class="pill pill-muted">Starter</span>
+              <div class="price-big" style="margin-top: 10px;">$0 <span>/ month</span></div>
+              <p class="muted small">For side projects and indie launches.</p>
+              <ul class="feature-list">
+                <li>3 HTTP/SSL monitors (5-min interval)</li>
+                <li>2 Cron / Heartbeat jobs</li>
+                <li>1 Alert channel (Discord/Slack/Webhook)</li>
+                <li>Public status page + live SVG badge</li>
+                <li>7-day check history</li>
+              </ul>
+            </div>
+            <a class="btn" href="/app#signup">Start Free</a>
+          </div>
+
+          <div class="card pricing-card featured">
+            <div>
+              <span class="pill pill-up">Most Popular · Pro</span>
+              <div class="price-big" style="margin-top: 10px;">$9 <span>/ month</span></div>
+              <p class="muted small">For profitable SaaS apps &amp; solo founders.</p>
+              <ul class="feature-list">
+                <li>30 HTTP/SSL monitors (1-min interval)</li>
+                <li>25 Cron / Heartbeat jobs</li>
+                <li>10 Alert channels + test delivery</li>
+                <li>Remove "Powered by PulseBeacon" branding</li>
+                <li>90-day retention + CSV export + API keys</li>
+              </ul>
+            </div>
+            <a class="btn btn-primary" href="/app#signup">Start 1-Minute Monitoring →</a>
+          </div>
+
+          <div class="card pricing-card">
+            <div>
+              <span class="pill pill-muted">Team &amp; Agencies</span>
+              <div class="price-big" style="margin-top: 10px;">$29 <span>/ month</span></div>
+              <p class="muted small">For agencies managing client stacks.</p>
+              <ul class="feature-list">
+                <li>150 HTTP/SSL monitors (30-sec interval)</li>
+                <li>100 Cron / Heartbeat jobs</li>
+                <li>50 Alert channels</li>
+                <li>White-label status page styling</li>
+                <li>365-day SLA retention history</li>
+              </ul>
+            </div>
+            <a class="btn" href="/app#signup">Choose Team</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 0.88rem;">
+    <div class="container row-between">
+      <div class="row-gap">
+        <span class="dot dot-up"></span>
+        <span>PulseBeacon — Reliable uptime monitoring without the enterprise tax.</span>
+      </div>
+      <div class="row-gap">
+        <a href="/s/acme-cloud">Demo Status</a>
+        <a href="/app">Dashboard</a>
+        <a href="/healthz">Health API</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function fillDemoBars(id, downIndex) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      for (let i = 0; i < 30; i++) {
+        const b = document.createElement('div');
+        b.className = 'bar ' + (i === downIndex ? 'degraded' : 'up');
+        b.title = i === downIndex ? '99.4% uptime' : '100% uptime';
+        el.appendChild(b);
+      }
+    }
+    fillDemoBars('demo-bars-1', 21);
+    fillDemoBars('demo-bars-2', -1);
+  </script>
+</body>
+</html>

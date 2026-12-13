@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: pulsebeacon
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PULSEBEACON_BASE_URL
+        value: https://pulsebeacon.onrender.com
+      - key: PULSEBEACON_SANDBOX_BILLING
+        value: "false"
+      - key: PULSEBEACON_SECURE_COOKIES
+        value: "true"
+      - key: PULSEBEACON_SECRET_KEY
+        generateValue: true
+      - key: BILLING_WEBHOOK_SECRET
+        generateValue: true

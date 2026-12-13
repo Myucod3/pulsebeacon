@@ -1,0 +1,32 @@
+services:
+  pulsebeacon:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PULSEBEACON_HOST: 0.0.0.0
+      PULSEBEACON_PORT: 8080
+      PULSEBEACON_DATA_DIR: /data
+    volumes:
+      - pb_data:/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - pulsebeacon
+
+volumes:
+  pb_data:
+  caddy_data:
+  caddy_config:
